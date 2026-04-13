@@ -1,1 +1,0 @@
-# Naralytics Backend App Package

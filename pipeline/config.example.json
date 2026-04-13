@@ -1,0 +1,6 @@
+{
+  "port": 4000,
+  "openaiApiKey": "YOUR_OPENAI_KEY_HERE",
+  "logLevel": "debug"
+}
+

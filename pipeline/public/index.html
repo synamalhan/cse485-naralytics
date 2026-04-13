@@ -1,0 +1,1602 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Character traits → classifier vector (demo)</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; margin: 0; background: #fdfdfd; color: #1e293b; height: 100vh; overflow: hidden; font-feature-settings: "cv02", "cv05", "cv11"; }
+    
+    .app-container { display: flex; height: 100vh; width: 100vw; }
+    
+    /* Sidebar */
+    .sidebar { width: 280px; background: #0f172a; color: #f8fafc; display: flex; flex-direction: column; padding: 2rem 1.25rem; flex-shrink: 0; box-shadow: 10px 0 30px rgba(0,0,0,0.05); z-index: 100; }
+    .sidebar-brand { font-size: 1.5rem; font-weight: 900; margin-bottom: 3rem; color: #38bdf8; display: flex; align-items: center; gap: 0.75rem; padding-left: 0.5rem; letter-spacing: -0.02em; }
+    .sidebar-nav { flex: 1; display: flex; flex-direction: column; gap: 0.75rem; }
+    .nav-item { display: flex; align-items: center; gap: 0.85rem; padding: 0.85rem 1.25rem; border-radius: 14px; cursor: pointer; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); color: #94a3b8; font-weight: 500; font-size: 14px; border: none; background: transparent; width: 100%; text-align: left; }
+    .nav-item:hover { background: rgba(255,255,255,0.05); color: #f8fafc; transform: translateX(4px); }
+    .nav-item.active { background: #38bdf8; color: #0f172a; font-weight: 800; box-shadow: 0 4px 12px rgba(56, 189, 248, 0.3); }
+    
+    /* Content Area */
+    .content-area { flex: 1; overflow-y: auto; padding: 3rem 2rem; position: relative; background: #f8fafc; }
+    .content-max { max-width: 960px; margin: 0 auto; }
+    
+    h1 { font-size: 1.75rem; font-weight: 800; margin-bottom: 2rem; color: #0f172a; letter-spacing: -0.01em; }
+    h2 { font-size: 1.1rem; font-weight: 700; color: #334155; }
+    .card { background: #fff; border-radius: 24px; padding: 2rem; margin-bottom: 2rem; border: 1px solid #e2e8f0; box-shadow: 0 10px 25px -5px rgba(0,0,0,0.04); transition: transform 0.2s; }
+    
+    label { display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 0.75rem; color: #94a3b8; }
+    textarea { width: 100%; min-height: 120px; padding: 1.25rem; border: 2px solid #f1f5f9; border-radius: 18px; font-size: 15px; transition: all 0.2s; background: #f8fafc; color: #334155; line-height: 1.6; }
+    textarea:focus { border-color: #38bdf8; outline: none; background: #fff; box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.1); }
+    
+    input[type="text"], input[type="number"], select { width: 100%; padding: 0.85rem 1.25rem; border: 2px solid #f1f5f9; border-radius: 14px; font-size: 14px; background: #f8fafc; transition: all 0.2s; }
+    input:focus, select:focus { border-color: #38bdf8; outline: none; background: #fff; }
+
+    button { background: #0f172a; color: #fff; border: none; padding: 0.75rem 1.75rem; border-radius: 9999px; cursor: pointer; font-size: 14px; font-weight: 700; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); }
+    button:hover { background: #1e293b; transform: translateY(-2px); box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1); }
+    button:active { transform: translateY(0); }
+    button:disabled { opacity: 0.4; cursor: not-allowed; transform: none; box-shadow: none; }
+    
+    .btn-sm { padding: 0.4rem 1.25rem; font-size: 12px; }
+    .btn-outline { background: transparent; border: 2px solid #e2e8f0; color: #64748b; box-shadow: none; }
+    .btn-outline:hover { background: #f8fafc; border-color: #cbd5e1; color: #0f172a; }
+    .btn-primary { background: #0ea5e9; }
+    .btn-primary:hover { background: #0284c7; }
+
+    .error { color: #f43f5e; font-size: 13px; font-weight: 600; margin-top: 1rem; padding: 0.75rem 1.25rem; background: #fff1f2; border-radius: 12px; border: 1px solid #ffe4e6; }
+
+    /* chat bubbles */
+    .chat-messages { max-height: 500px; overflow-y: auto; display: flex; flex-direction: column; gap: 1.25rem; padding: 1rem 0; }
+    .chat-bubble { max-width: 80%; padding: 1rem 1.5rem; border-radius: 22px; font-size: 14.5px; line-height: 1.6; white-space: pre-wrap; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.02); }
+    .chat-bubble.ai { background: #f1f5f9; color: #334155; align-self: flex-start; border-bottom-left-radius: 4px; }
+    .chat-bubble.user { background: #0f172a; color: #fff; align-self: flex-end; border-bottom-right-radius: 4px; }
+    .chat-bubble.typing { font-style: italic; color: #94a3b8; background: transparent; box-shadow: none; font-size: 13px; display: flex; align-items: center; gap: 4px; }
+    .chat-bubble.typing::after { content: ''; width: 4px; height: 4px; background: #94a3b8; border-radius: 50%; animation: typing 1.4s infinite; }
+    @keyframes typing { 0%, 100% { opacity: 0; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-4px); } }
+
+    /* Pills & Badges */
+    .pc-badge { display: inline-block; font-size: 11px; font-weight: 700; background: #f1f5f9; color: #64748b; padding: 0.25rem 0.85rem; border-radius: 9999px; margin-right: 0.4rem; margin-top: 0.4rem; border: 1px solid #e2e8f0; text-transform: capitalize; }
+    .pc-badge.active { background: #e0f2fe; color: #0369a1; border-color: #bae6fd; }
+
+    .persona-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 1.5rem; margin-bottom: 2rem; }
+    .persona-card { border: 1px solid #e2e8f0; border-radius: 24px; padding: 1.5rem; background: #fff; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); box-shadow: 0 2px 4px rgba(0,0,0,0.02); }
+    .persona-card:hover { border-color: #38bdf8; transform: translateY(-4px); box-shadow: 0 20px 25px -5px rgba(0,0,0,0.05); }
+    .persona-card .pc-name { font-weight: 800; font-size: 1.1rem; color: #0f172a; }
+    .persona-card .pc-meta { font-size: 13px; color: #94a3b8; font-weight: 500; margin-top: 0.25rem; }
+    .persona-card .pc-traits { margin-top: 1rem; display: flex; flex-wrap: wrap; }
+    .vector-slot { display: inline-block; width: 1.8em; height: 1.8em; line-height: 1.7em; text-align: center; font-family: ui-monospace, monospace; font-size: 11px; margin: 2px; border-radius: 6px; border: 1px solid transparent; transition: all 0.2s; }
+    .vector-slot.x { background: #f1f5f9; color: #94a3b8; }
+    .vector-slot.one { background: #dcfce7; color: #166534; border-color: #bbf7d0; font-weight: 700; transform: scale(1.1); box-shadow: 0 0 10px rgba(34, 197, 94, 0.1); }
+    .vector-slot.zero { background: #f8fafc; color: #cbd5e1; border-color: #f1f5f9; }
+    .vector-slot.unknown { background: #fef9c3; color: #854d0e; border-color: #fef08a; font-weight: 700; }
+
+    /* progress bar */
+    .story-progress-wrap { margin-bottom: 1.5rem; }
+    .progress-bar-outer { height: 12px; background: #f1f5f9; border-radius: 9999px; overflow: hidden; margin-bottom: 0.6rem; border: 1px solid #e2e8f0; }
+    .progress-bar-fill { height: 100%; background: linear-gradient(90deg, #38bdf8, #0ea5e9); border-radius: 9999px; transition: width 0.6s cubic-bezier(0.34, 1.56, 0.64, 1); }
+    .progress-pct { font-size: 14px; font-weight: 800; color: #0f172a; margin-bottom: 0.5rem; }
+    .progress-segments { display: flex; gap: 1rem; flex-wrap: wrap; font-size: 11px; color: #94a3b8; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+    .progress-segments .pseg .val.done { color: #10b981; }
+    .progress-segments .pseg .val.partial { color: #f59e0b; }
+
+    .traits-only { font-size: 14px; word-break: break-all; color: #475569; line-height: 1.6; }
+    .meta { font-size: 12px; color: #94a3b8; margin-top: 1rem; font-weight: 500; }
+
+    /* toggle switch */
+    .mode-toggle-bar { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.5rem; }
+    .mode-toggle-bar span { font-size: 14px; font-weight: 700; color: #94a3b8; }
+    .mode-toggle-bar span.active { color: #0ea5e9; }
+    
+    .switch { position: relative; display: inline-block; width: 52px; height: 28px; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider { position: absolute; cursor: pointer; inset: 0; background: #e2e8f0; border-radius: 9999px; transition: 0.4s; }
+    .slider::before { content: ''; position: absolute; height: 20px; width: 20px; left: 4px; bottom: 4px; background: #fff; border-radius: 50%; transition: 0.4s; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+    .switch input:checked + .slider { background: #0ea5e9; }
+    .switch input:checked + .slider::before { transform: translateX(24px); }
+
+    .raw-response { margin-top: 1rem; padding: 1rem; background: #0f172a; color: #38bdf8; font-family: ui-monospace, monospace; font-size: 12px; white-space: pre-wrap; word-break: break-all; border-radius: 16px; max-height: 250px; overflow: auto; border: 1px solid #1e293b; }
+    
+    /* Narrative setups */
+    .narr-setup-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem; }
+    .perspective-btns { display: flex; gap: 0.75rem; margin-top: 0.5rem; }
+    .pbtn { padding: 0.6rem 1.5rem; border: 2px solid #f1f5f9; border-radius: 9999px; background: #fff; color: #64748b; cursor: pointer; font-size: 13px; font-weight: 700; transition: all 0.2s; }
+    .pbtn.active { border-color: #38bdf8; background: #f0f9ff; color: #0369a1; }
+
+    .chat-input-row { display: flex; gap: 0.75rem; margin-top: 1.25rem; align-items: center; }
+    .chat-input-row input { flex: 1; min-width: 0; }
+    .chat-input-row button { flex-shrink: 0; padding: 0.75rem 1.5rem; }
+
+    /* Character Review / Edit Panel */
+    #char-review { margin-top: 2rem; padding-top: 2rem; border-top: 1px dashed #e2e8f0; }
+    .char-review-hdr { font-size: 1.25rem; font-weight: 800; color: #0f172a; margin-bottom: 1.5rem; letter-spacing: -0.01em; }
+    .char-review-fields { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1.25rem; margin-bottom: 2rem; }
+    .char-review-field label { font-size: 10px; }
+    
+    .char-review-traits { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 0.75rem; margin-bottom: 2rem; }
+    .trait-row { display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem; background: #f8fafc; border: 1px solid #f1f5f9; border-radius: 14px; cursor: pointer; transition: all 0.2s; font-size: 13px; font-weight: 600; color: #64748b; }
+    .trait-row:hover { background: #f1f5f9; border-color: #e2e8f0; }
+    .trait-row.on { background: #f0f9ff; border-color: #bae6fd; color: #0369a1; }
+    .trait-check { width: 18px; height: 18px; border-radius: 6px; border: 2px solid #e2e8f0; position: relative; transition: all 0.2s; background: #fff; flex-shrink: 0; }
+    .trait-row.on .trait-check { background: #38bdf8; border-color: #38bdf8; }
+    .trait-row.on .trait-check::after { content: '✓'; position: absolute; color: #fff; font-size: 12px; left: 3px; top: -1px; }
+
+    .char-review-actions { display: flex; gap: 1rem; margin-top: 2rem; }
+
+    /* Modal System */
+    .modal-overlay { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.4); backdrop-filter: blur(8px); z-index: 1000; display: flex; align-items: center; justify-content: center; opacity: 0; pointer-events: none; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+    .modal-overlay.active { opacity: 1; pointer-events: auto; }
+    
+    .modal-content { background: #fff; width: 95%; max-width: 1000px; max-height: 90vh; border-radius: 32px; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.15); display: flex; flex-direction: column; overflow: hidden; transform: scale(0.9) translateY(20px); transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1); }
+    .modal-overlay.active .modal-content { transform: scale(1) translateY(0); }
+    
+    .modal-header { padding: 1.5rem 2rem; border-bottom: 1px solid #f1f5f9; display: flex; justify-content: space-between; align-items: center; background: #fff; }
+    .modal-title { font-size: 1.25rem; font-weight: 800; color: #0f172a; letter-spacing: -0.01em; }
+    .modal-close { background: #f1f5f9; color: #64748b; border: none; width: 36px; height: 36px; border-radius: 12px; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 20px; transition: all 0.2s; }
+    .modal-close:hover { background: #e2e8f0; color: #0f172a; }
+    
+    .modal-body { flex: 1; overflow-y: auto; padding: 2rem; display: grid; grid-template-columns: 1fr 320px; gap: 2rem; }
+    @media (max-width: 850px) { .modal-body { grid-template-columns: 1fr; } .modal-sidebar { display: none; } }
+    
+    .modal-sidebar { background: #f8fafc; border-radius: 24px; padding: 1.5rem; border: 1px solid #f1f5f9; height: fit-content; position: sticky; top: 0; }
+    .modal-sidebar .segment-title { margin-top: 0; }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <nav class="sidebar">
+      <div class="sidebar-brand">
+        <span>Naralytics</span>
+      </div>
+      <div class="sidebar-nav">
+        <button class="nav-item active" data-mode="story">
+          <span>Analysis</span>
+        </button>
+        <button class="nav-item" data-mode="analysis">
+          <span>History</span>
+        </button>
+        <button class="nav-item" data-mode="chat">
+          <span>Chat Sandbox</span>
+        </button>
+      </div>
+      
+      <div id="llm-status" class="llm-status" style="margin-top: auto; padding-top: 1rem; border-top: 1px solid #1e293b;">
+        <div id="llm-status-text" style="font-size: 11px; opacity: 0.7;">Checking API...</div>
+      </div>
+    </nav>
+
+    <main class="content-area">
+      <div class="content-max">
+        <h1>Character traits → classifier vector</h1>
+        <pre id="llm-raw-response" class="raw-response" style="display: none;"></pre>
+
+  <!-- chat UI — the conversational back-and-forth approach.
+       completely separate from the form above, no shared state -->
+  <div id="chat-mode" style="display: none;">
+    <p>Have a conversation with the AI. Describe the person naturally and the AI will keep asking until it can map all 31 traits.</p>
+
+    <div class="card">
+      <div id="chat-messages" class="chat-messages"></div>
+      <div class="chat-input-row">
+        <input type="text" id="chat-input" placeholder="Type your message…" disabled />
+        <button id="chat-send" disabled>Send</button>
+      </div>
+      <button class="chat-restart" id="chat-restart">Start over</button>
+      <div id="chat-error" class="error"></div>
+    </div>
+
+    <div id="chat-result" class="card output-section" style="display: none;">
+      <div class="segment">
+        <div class="segment-title">31 traits (0/1)</div>
+        <div id="chat-traits" class="traits-only"></div>
+      </div>
+      <div class="segment">
+        <div class="segment-title">Full feature vector for classifier</div>
+        <div id="chat-vector"></div>
+      </div>
+      <div class="segment">
+        <div class="segment-title">Raw output vector</div>
+        <pre id="chat-raw-vector" class="raw-vector"></pre>
+      </div>
+      <div id="chat-meta" class="meta"></div>
+    </div>
+  </div>
+
+  <!-- story mode — two-phase flow matching real app:
+       Phase 1: character creation / management
+       Phase 2: two-character narrative analysis → full 161-slot vector
+       completely separate from form and chat, no shared state -->
+  <div id="story-mode" style="display: none;">
+    <p>Create characters with personality profiles, then analyze an interaction between two of them to produce the full <strong>161-slot</strong> classifier vector</p>
+
+    <!-- ── Phase 1: Characters ── -->
+    <div class="card">
+      <div class="section-hdr">
+        <h2>Characters</h2>
+        <button class="btn-sm" id="create-char-btn">+ New Character</button>
+      </div>
+      <div id="persona-grid" class="persona-grid"></div>
+
+      <div id="char-modal" class="modal-overlay">
+        <div class="modal-content">
+          <div class="modal-header">
+            <div class="modal-title" id="char-modal-title">Character Laboratory</div>
+            <button class="modal-close" id="char-modal-close">&times;</button>
+          </div>
+          
+          <div class="modal-body">
+            <!-- Left Side: Chat & Review -->
+            <div id="char-create-panel">
+              <div class="char-name-row">
+                <label for="char-name-input">Character name</label>
+                <input type="text" id="char-name-input" placeholder="Enter a name (or let the AI infer it)&hellip;" />
+              </div>
+
+              <div id="char-messages" class="chat-messages" style="height: 380px;"></div>
+              <div class="chat-input-row">
+                <input type="text" id="char-input" placeholder="Describe their personality&hellip;" disabled />
+                <button id="char-send" disabled>Send</button>
+              </div>
+              <div style="display:flex; gap:1rem; margin-top:1rem;">
+                <button class="btn-sm btn-outline" id="char-cancel">Cancel</button>
+                <div id="char-error" class="error" style="margin-top:0; flex:1;"></div>
+              </div>
+
+              <div id="char-review" style="display: none;">
+                <div class="char-review-hdr">Review Final Profile</div>
+                <div class="char-review-fields">
+                  <div class="char-review-field"><label>Name</label><input type="text" id="review-name" /></div>
+                  <div class="char-review-field"><label>Age</label><input type="number" id="review-age" min="1" max="120" /></div>
+                  <div class="char-review-field"><label>Gender</label><select id="review-gender"><option value="male">Male</option><option value="female">Female</option><option value="other">Other</option></select></div>
+                </div>
+                <div class="char-review-traits" id="review-traits-grid"></div>
+                <div class="char-review-vector">
+                  <div class="segment-title">Trait vector (31 slots)</div>
+                  <div id="review-vector"></div>
+                </div>
+                <div class="char-review-actions">
+                  <button id="review-save">Save Character</button>
+                  <button class="chat-restart" id="review-discard">Discard</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right Side: Live Traits (Sidebar) -->
+            <div class="modal-sidebar">
+              <div id="char-progress-wrap" style="display: none;">
+                <div class="story-progress-wrap">
+                  <div class="progress-pct" id="char-pct">0 % confidence</div>
+                  <div class="progress-bar-outer"><div class="progress-bar-fill" id="char-fill" style="width: 0%"></div></div>
+                  <div class="progress-segments">
+                    <span class="pseg">Name: <span class="val" id="cp-name">&ndash;</span></span>
+                    <span class="pseg">Age: <span class="val" id="cp-age">&ndash;</span></span>
+                    <span class="pseg">Gender: <span class="val" id="cp-gender">&ndash;</span></span>
+                    <span class="pseg">Traits: <span class="val" id="cp-traits">0 / 31</span></span>
+                  </div>
+                </div>
+                <div class="segment" style="margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid #e2e8f0;">
+                  <div class="segment-title">Extracted Traits</div>
+                  <div id="char-trait-list" class="pc-traits" style="margin-bottom: 1rem;"></div>
+                  <div class="segment-title">Live trait vector</div>
+                  <div id="char-vector" style="display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px;"></div>
+                </div>
+              </div>
+              <div id="sidebar-empty-state" style="color:#94a3b8; font-size:12px; font-style:italic; text-align:center; padding:2rem 0;">
+                Start describing the character to see the trait extraction in real-time.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Phase 2: Narrative Analysis ── -->
+    <div class="card">
+      <div class="section-hdr"><h2>Narrative Analysis</h2></div>
+
+      <div class="narr-setup-row">
+        <div class="narr-field"><label>Character 1</label><select id="narr-char1"><option value="">Select&hellip;</option></select></div>
+        <div class="narr-field"><label>Character 2</label><select id="narr-char2"><option value="">Select&hellip;</option></select></div>
+      </div>
+
+      <div class="char-name-row" style="margin-top: 0.5rem; margin-bottom: 0.5rem;">
+        <label>Narrative Name</label>
+        <input type="text" id="narr-name-input" placeholder="e.g. The Coffee Shop Argument&hellip;" />
+      </div>
+
+      <div id="narr-persp-wrap" style="display: none;">
+        <div class="narr-label-row"><label>Whose perspective?</label></div>
+        <div class="perspective-btns" id="narr-persp-btns"></div>
+      </div>
+
+      <div id="narr-rel-wrap" style="display: none;">
+        <div class="narr-label-row"><label id="narr-rel-label">Relationship</label></div>
+        <select id="narr-rel" class="narr-field" style="width:100%;max-width:280px;padding:0.4rem 0.5rem;border:1px solid #ccc;border-radius:6px;font-size:13px;margin-bottom:0.5rem;">
+          <option value="">Select&hellip;</option>
+          <option value="Parent">Parent</option><option value="Child">Child</option><option value="Sibling">Sibling</option>
+          <option value="In Law">In Law</option><option value="Extended">Extended Family</option>
+          <option value="Employee">Employee</option><option value="Boss">Boss</option><option value="Colleague">Colleague</option><option value="Customer">Customer</option>
+          <option value="Partner">Partner</option><option value="Romantic Interest">Romantic Interest</option><option value="Ex">Ex</option>
+          <option value="Friend">Friend</option><option value="Acquaintance">Acquaintance</option>
+          <option value="Ally">Ally</option><option value="Rival">Rival</option><option value="Society">Society</option>
+        </select>
+      </div>
+
+      <button id="narr-start" disabled>Start Analysis</button>
+
+      <div id="narr-progress-wrap" style="display: none;">
+        <div class="story-progress-wrap">
+          <div class="progress-pct" id="narr-pct">50 % understood</div>
+          <div class="progress-bar-outer"><div class="progress-bar-fill" id="narr-fill" style="width: 50%"></div></div>
+          <div class="progress-segments">
+            <span class="pseg">Demographics: <span class="val done" id="np-demo">100%</span></span>
+            <span class="pseg">Traits: <span class="val done" id="np-traits">100%</span></span>
+            <span class="pseg">Conversation: <span class="val" id="np-conv">&ndash;</span></span>
+            <span class="pseg">Extraction: <span class="val" id="np-extract">&ndash;</span></span>
+          </div>
+        </div>
+      </div>
+
+      <div id="narr-chat-wrap" style="display: none;">
+        <div id="narr-messages" class="chat-messages"></div>
+        <div id="narr-action-banner" style="display:none;padding:10px 14px;margin:8px 0;border-radius:8px;font-size:0.92em;">
+        </div>
+        <div class="chat-input-row">
+          <input type="text" id="narr-input" placeholder="Tell me about the interaction&hellip;" disabled />
+          <button id="narr-send" disabled>Send</button>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:4px;">
+          <button id="narr-analyze" disabled style="background:#1976d2;color:#fff;border:none;padding:8px 18px;border-radius:6px;font-size:0.93em;cursor:pointer;">Analyze Conversation</button>
+          <button class="chat-restart" id="narr-restart">Start over</button>
+        </div>
+        <div id="narr-error" class="error"></div>
+      </div>
+    </div>
+
+    <!-- ── Vector (hidden until extraction) ── -->
+    <div id="narr-vector-card" class="card output-section" style="display: none;">
+      <div class="segment">
+        <div class="segment-title">Feature vector (from parallel extraction)</div>
+        <div id="narr-vector"></div>
+      </div>
+      
+      <!-- Evolution Action -->
+      <div id="sync-traits-wrap" style="margin-top: 1.5rem; padding-top: 1rem; border-top: 1px dashed #e2e8f0; display:none;">
+        <div class="section-hdr">
+          <h2 style="font-size: 0.85rem;">Character Evolution</h2>
+          <button id="propose-sync-btn" class="btn-sm btn-primary">Sync Personality Traits</button>
+        </div>
+        <p style="font-size: 11px; color: #64748b; margin-top: 0.25rem;">Does this interaction reveal new character traits? Ask the AI to evaluate if <span id="sync-char-name">the character</span>'s behavior matches their profile.</p>
+        
+        <div id="sync-comparison" style="display:none; margin-top: 1rem; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 1rem;">
+          <div style="display: flex; gap: 1rem; margin-bottom: 0.75rem;">
+            <div style="flex: 1;"><div class="segment-title">Current Traits</div><div id="sync-current-traits" class="pc-traits"></div></div>
+            <div style="flex: 1;"><div class="segment-title">Proposed Changes</div><div id="sync-proposed-traits" class="pc-traits"></div></div>
+          </div>
+          <div style="display: flex; gap: 0.5rem;">
+            <button id="apply-sync-btn" class="btn-sm btn-primary">Apply Updates</button>
+            <button id="cancel-sync-btn" class="btn-sm btn-outline">Dismiss</button>
+          </div>
+        </div>
+        <div id="sync-error" class="error" style="display:none;"></div>
+      </div>
+
+      <div class="segment" style="margin-top: 1rem;">
+        <div class="segment-title">Raw output vector</div>
+        <pre id="narr-raw-vector" class="raw-vector"></pre>
+      </div>
+      <div id="narr-meta" class="meta"></div>
+    </div>
+  </div>
+
+  <!-- Analysis mode — revisit and discuss narratives -->
+  <div id="analysis-mode" style="display: none;">
+    <p>Revisit your saved narratives and discuss them with the LLM to gain psychological insights into the characters' perspectives.</p>
+    
+    <div class="card" id="narrative-library">
+      <div class="section-hdr"><h2>Narrative Library</h2></div>
+      <div id="narrative-list" class="persona-grid">
+        <div style="color: #888; padding: 1rem;">Loading narratives...</div>
+      </div>
+    </div>
+
+    <div id="analysis-detail" style="display: none;">
+      <div class="card">
+        <div class="section-hdr">
+          <h2 id="detail-narrative-name">Narrative Name</h2>
+          <button class="btn-sm" id="back-to-library">&larr; Back to Library</button>
+        </div>
+        <div id="detail-meta" class="meta" style="margin-bottom: 1rem;"></div>
+        
+        <div class="segment">
+          <div class="segment-title">Perspective Analysis Chat</div>
+          <div id="analysis-chat-messages" class="chat-messages" style="height: 300px;"></div>
+          <div class="chat-input-row">
+            <input type="text" id="analysis-chat-input" placeholder="Ask about their perspectives..." />
+            <button id="analysis-chat-send">Send</button>
+          </div>
+          <div id="analysis-chat-error" class="error"></div>
+        </div>
+      </div>
+
+      <div class="card output-section">
+        <div class="segment">
+          <div class="segment-title">Extracted Vector</div>
+          <div id="analysis-vector"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- chat mode script — also in its own IIFE, doesn't touch form stuff at all -->
+  <script>
+  (function chatMode() {
+    const messagesEl = document.getElementById('chat-messages');
+    const inputEl = document.getElementById('chat-input');
+    const sendBtn = document.getElementById('chat-send');
+    const restartBtn = document.getElementById('chat-restart');
+    const errorEl = document.getElementById('chat-error');
+    const resultEl = document.getElementById('chat-result');
+    const traitsEl = document.getElementById('chat-traits');
+    const vectorEl = document.getElementById('chat-vector');
+    const rawVectorEl = document.getElementById('chat-raw-vector');
+    const metaEl = document.getElementById('chat-meta');
+
+    let history = [];
+    let busy = false;
+    let done = false;
+
+    function addBubble(role, text) {
+      const div = document.createElement('div');
+      div.className = 'chat-bubble ' + (role === 'user' ? 'user' : 'ai');
+      div.textContent = text;
+      messagesEl.appendChild(div);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+      return div;
+    }
+
+    function showTyping() {
+      const div = document.createElement('div');
+      div.className = 'chat-bubble typing';
+      div.id = 'typing-indicator';
+      div.textContent = 'Thinking…';
+      messagesEl.appendChild(div);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    function hideTyping() {
+      const el = document.getElementById('typing-indicator');
+      if (el) el.remove();
+    }
+
+    function setInputEnabled(enabled) {
+      inputEl.disabled = !enabled;
+      sendBtn.disabled = !enabled;
+      if (enabled) inputEl.focus();
+    }
+
+    function renderVector(arr, segments) {
+      const parts = [];
+      for (const seg of segments) {
+        const slice = arr.slice(seg.indexStart, seg.indexStart + seg.length);
+        const span = document.createElement('span');
+        span.className = 'segment-title';
+        span.textContent = seg.name + ' ';
+        parts.push(span);
+        slice.forEach((v) => {
+          const s = document.createElement('span');
+          s.className = 'vector-slot ' + (v === 'X' ? 'x' : v === 1 ? 'one' : 'zero');
+          s.textContent = v;
+          parts.push(s);
+        });
+        parts.push(document.createElement('br'));
+      }
+      vectorEl.innerHTML = '';
+      parts.forEach((p) => vectorEl.appendChild(p));
+    }
+
+    function showResults(data) {
+      traitsEl.textContent = data.traits.join(', ');
+      const layout = { age: 3, gender: 3, relationship: 17, emotions: 10, traits: 31, narrativeGrid: 97 };
+      const segments = (data.classifierVectorLayout && data.classifierVectorLayout.segments) || [
+        { name: 'age', length: layout.age, indexStart: 0 },
+        { name: 'gender', length: layout.gender, indexStart: 3 },
+        { name: 'relationship', length: layout.relationship, indexStart: 6 },
+        { name: 'emotions', length: layout.emotions, indexStart: 23 },
+        { name: 'traits', length: layout.traits, indexStart: 33 },
+        { name: 'narrativeGrid', length: layout.narrativeGrid, indexStart: 64 },
+      ];
+      renderVector(data.featureVectorForClassifier || [], segments);
+      rawVectorEl.textContent = JSON.stringify(data.featureVectorForClassifier || []);
+      metaEl.textContent = 'Total length: ' + (data.featureVectorForClassifier || []).length + ' · Conversational LLM';
+      resultEl.style.display = 'block';
+    }
+
+    async function sendToBackend() {
+      busy = true;
+      setInputEnabled(false);
+      errorEl.textContent = '';
+      showTyping();
+
+      try {
+        const r = await fetch('/api/chat-traits', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ messages: history }),
+        });
+        const data = await r.json();
+        hideTyping();
+
+        if (!r.ok) {
+          errorEl.textContent = data.error || 'Request failed';
+          setInputEnabled(true);
+          busy = false;
+          return;
+        }
+
+        history.push({ role: 'assistant', content: data.reply });
+        addBubble('ai', data.reply);
+
+        if (data.done && data.traits) {
+          done = true;
+          showResults(data);
+          setInputEnabled(false);
+        } else {
+          setInputEnabled(true);
+        }
+      } catch (err) {
+        hideTyping();
+        errorEl.textContent = err.message || 'Request failed';
+        setInputEnabled(true);
+      }
+      busy = false;
+    }
+
+    function handleSend() {
+      if (busy || done) return;
+      const text = inputEl.value.trim();
+      if (!text) return;
+      inputEl.value = '';
+      history.push({ role: 'user', content: text });
+      addBubble('user', text);
+      sendToBackend();
+    }
+
+    sendBtn.addEventListener('click', handleSend);
+    inputEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); }
+    });
+
+    // wipe everything and start fresh
+    restartBtn.addEventListener('click', () => {
+      history = [];
+      done = false;
+      busy = false;
+      messagesEl.innerHTML = '';
+      errorEl.textContent = '';
+      resultEl.style.display = 'none';
+      vectorEl.innerHTML = '';
+      startChat();
+    });
+
+    // kick off the conversation — sends an empty history so the AI
+    // generates its opening question
+    function startChat() {
+      setInputEnabled(false);
+      sendToBackend();
+    }
+
+    // expose these so the toggle script can trigger the first message
+    // without reaching into this IIFE's internals
+    window.__chatStart = startChat;
+    window.__chatStarted = false;
+  })();
+  </script>
+
+  <!-- story mode script — two-phase: character management + narrative analysis -->
+  <script>
+  (function storyMode() {
+    /* ═══════ DOM refs ═══════ */
+    var personaGrid   = document.getElementById('persona-grid');
+    var createCharBtn = document.getElementById('create-char-btn');
+    var charPanel     = document.getElementById('char-create-panel');
+    var charMessages  = document.getElementById('char-messages');
+    var charInput     = document.getElementById('char-input');
+    var charSend      = document.getElementById('char-send');
+    var charCancel    = document.getElementById('char-cancel');
+    var charError     = document.getElementById('char-error');
+    var charNameInput = document.getElementById('char-name-input');
+    var charProgWrap  = document.getElementById('char-progress-wrap');
+    var charPct       = document.getElementById('char-pct');
+    var charFill      = document.getElementById('char-fill');
+    var cpName        = document.getElementById('cp-name');
+    var cpAge         = document.getElementById('cp-age');
+    var cpGender      = document.getElementById('cp-gender');
+    var cpTraits      = document.getElementById('cp-traits');
+    var charTraitList = document.getElementById('char-trait-list');
+    var charVectorEl  = document.getElementById('char-vector');
+    var charReview    = document.getElementById('char-review');
+    var reviewName    = document.getElementById('review-name');
+    var reviewAge     = document.getElementById('review-age');
+    var reviewGender  = document.getElementById('review-gender');
+    var reviewGrid    = document.getElementById('review-traits-grid');
+    var reviewVector  = document.getElementById('review-vector');
+    var reviewSave    = document.getElementById('review-save');
+    var reviewDiscard = document.getElementById('review-discard');
+    var char1Sel      = document.getElementById('narr-char1');
+    var char2Sel      = document.getElementById('narr-char2');
+    var perspWrap     = document.getElementById('narr-persp-wrap');
+    var perspBtns     = document.getElementById('narr-persp-btns');
+    var relWrap       = document.getElementById('narr-rel-wrap');
+    var relLabel      = document.getElementById('narr-rel-label');
+    var relSel        = document.getElementById('narr-rel');
+    var narrStartBtn  = document.getElementById('narr-start');
+    var narrProgWrap  = document.getElementById('narr-progress-wrap');
+    var narrPct       = document.getElementById('narr-pct');
+    var narrFill      = document.getElementById('narr-fill');
+    var npConv        = document.getElementById('np-conv');
+    var npExtract     = document.getElementById('np-extract');
+    var narrChatWrap  = document.getElementById('narr-chat-wrap');
+    var narrMessages  = document.getElementById('narr-messages');
+    var narrInput     = document.getElementById('narr-input');
+    var narrSendBtn   = document.getElementById('narr-send');
+    var narrAnalyze   = document.getElementById('narr-analyze');
+    var narrRestart   = document.getElementById('narr-restart');
+    var narrError     = document.getElementById('narr-error');
+    var actionBanner  = document.getElementById('narr-action-banner');
+    var vectorCard    = document.getElementById('narr-vector-card');
+    var vectorEl      = document.getElementById('narr-vector');
+    var rawEl         = document.getElementById('narr-raw-vector');
+    var metaEl        = document.getElementById('narr-meta');
+
+    /* Modal DOM */
+    var charModal         = document.getElementById('char-modal');
+    var charModalClose    = document.getElementById('char-modal-close');
+    var charModalTitle    = document.getElementById('char-modal-title');
+    var sidebarEmptyState = document.getElementById('sidebar-empty-state');
+
+    /* ═══════ Shared state ═══════ */
+    var personas = [];
+    var narratorId = null;
+    var narrHistory = [];
+    var narrBusy = false;
+    var narrDone = false;
+    var charHistory = [];
+    var charBusy = false;
+    var pendingPersona = null;
+
+    /* ═══════ Phase 1: Persona management ═══════ */
+
+    async function loadPersonas() {
+      try {
+        var r = await fetch('/api/personas');
+        var d = await r.json();
+        personas = d.personas || [];
+        renderPersonaGrid();
+        populateDropdowns();
+      } catch (e) { console.error('Failed to load personas', e); }
+    }
+
+    function renderPersonaGrid() {
+      personaGrid.innerHTML = '';
+      personas.forEach(function (p) {
+        var card = document.createElement('div');
+        card.className = 'persona-card';
+        var top3 = (p.traitNames || []).slice(0, 4);
+        card.innerHTML =
+          '<div class="section-hdr"><div class="pc-name">' + esc(p.name) + (p.isDefault ? ' <span style="font-size:10px;color:#aaa;">(default)</span>' : '') + '</div>' +
+          '<button class="btn-sm btn-outline edit-char-btn" data-id="' + p.id + '">Edit</button></div>' +
+          '<div class="pc-meta">' + esc(p.age + ', ' + p.gender) + '</div>' +
+          '<div class="pc-traits">' + top3.map(function(t){ return '<span class="pc-badge">' + esc(t) + '</span>'; }).join('') +
+          (p.traitNames && p.traitNames.length > 4 ? ' <span class="pc-badge">+' + (p.traitNames.length - 4) + '</span>' : '') + '</div>';
+        
+        card.querySelector('.edit-char-btn').addEventListener('click', function() {
+          startEditCharacter(p.id);
+        });
+        personaGrid.appendChild(card);
+      });
+    }
+
+    function toggleCharModal(on, title) {
+      if (on) {
+        charModal.classList.add('active');
+        charModalTitle.textContent = title || 'Character Laboratory';
+      } else {
+        charModal.classList.remove('active');
+      }
+    }
+
+    function startEditCharacter(id) {
+      var p = findPersona(id);
+      if (!p) return;
+      pendingPersona = p;
+      
+      toggleCharModal(true, 'Refining ' + p.name);
+      createCharBtn.disabled = true;
+      charHistory = [];
+      charMessages.innerHTML = '';
+      charError.textContent = '';
+      charBusy = false;
+      charReview.style.display = 'none';
+      sidebarEmptyState.style.display = 'none';
+      charProgWrap.style.display = ''; // Show traits side
+      charNameInput.value = p.name;
+      updateCharProgress(p); // Show current traits
+      
+      addCharBubble('ai', 'Hi! I am ready to help you refine **' + p.name + '**. What would you like to change or add to their personality?');
+      charHistory.push({ role: 'assistant', content: 'Hi! I am ready to help you refine ' + p.name + '. What would you like to change or add to their personality?' });
+      
+      setCharInput(true);
+    }
+
+    function esc(s) { var d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+    /* ── Character creation chat ── */
+
+    createCharBtn.addEventListener('click', function () {
+      toggleCharModal(true, 'Character Laboratory');
+      createCharBtn.disabled = true;
+      charHistory = [];
+      charMessages.innerHTML = '';
+      charError.textContent = '';
+      charBusy = false;
+      pendingPersona = null;
+      charNameInput.value = '';
+      charReview.style.display = 'none';
+      sidebarEmptyState.style.display = 'block';
+      charProgWrap.style.display = 'none';
+      resetCharProgress();
+      sendCharChat();
+    });
+
+    charCancel.addEventListener('click', function () {
+      toggleCharModal(false);
+      createCharBtn.disabled = false;
+    });
+
+    charModalClose.addEventListener('click', function() {
+      toggleCharModal(false);
+      createCharBtn.disabled = false;
+    });
+
+    charModal.addEventListener('click', function(e) {
+      if (e.target === charModal) {
+        toggleCharModal(false);
+        createCharBtn.disabled = false;
+      }
+    });
+
+    function setCharInput(on) {
+      charInput.disabled = !on;
+      charSend.disabled = !on;
+      if (on) charInput.focus();
+    }
+
+    function addCharBubble(role, text) {
+      var d = document.createElement('div');
+      d.className = 'chat-bubble ' + (role === 'user' ? 'user' : 'ai');
+      d.textContent = text;
+      charMessages.appendChild(d);
+      charMessages.scrollTop = charMessages.scrollHeight;
+    }
+
+    async function sendCharChat() {
+      charBusy = true;
+      setCharInput(false);
+      charError.textContent = '';
+      var tip = document.createElement('div');
+      tip.className = 'chat-bubble typing'; tip.id = 'char-typing'; tip.textContent = 'Thinking\u2026';
+      charMessages.appendChild(tip); charMessages.scrollTop = charMessages.scrollHeight;
+      try {
+        var r = await fetch('/api/personas/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ 
+            messages: charHistory,
+            existingPersona: pendingPersona 
+          }),
+        });
+        var data = await r.json();
+        var t = document.getElementById('char-typing'); if (t) t.remove();
+        if (!r.ok) { charError.textContent = data.error || 'Failed'; setCharInput(true); charBusy = false; return; }
+
+        charHistory.push({ role: 'assistant', content: data.reply });
+        addCharBubble('ai', data.reply);
+
+        if (data.partial) {
+          sidebarEmptyState.style.display = 'none';
+          updateCharProgress(data.partial);
+          if (data.partial.name && !charNameInput.value) {
+            charNameInput.value = data.partial.name;
+          }
+        }
+
+        if (data.done && data.proposed) {
+          var p = data.proposed;
+          updateCharProgress({ name: p.name, age: p.age, gender: p.gender, traits: p.traits, confidence: 1 });
+          if (p.name && !charNameInput.value) charNameInput.value = p.name;
+          if (pendingPersona && pendingPersona.id) p.id = pendingPersona.id;
+          pendingPersona = p;
+          showCharReview(p);
+        } else {
+          setCharInput(true);
+        }
+      } catch (e) {
+        var t2 = document.getElementById('char-typing'); if (t2) t2.remove();
+        charError.textContent = e.message || 'Request failed';
+        setCharInput(true);
+      }
+      charBusy = false;
+    }
+
+    function handleCharSend() {
+      if (charBusy) return;
+      var text = charInput.value.trim();
+      if (!text) return;
+      charInput.value = '';
+      charHistory.push({ role: 'user', content: text });
+      addCharBubble('user', text);
+      sendCharChat();
+    }
+
+    charSend.addEventListener('click', handleCharSend);
+    charInput.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleCharSend(); }
+    });
+
+    /* ── Character progress + vector display ── */
+
+    var TRAIT_LABELS = [
+      'Industriousness','Orderliness','Enthusiasm','Assertiveness','Compassion',
+      'Politeness','Volatility','Withdrawal','Intellect','Creativity',
+      'Fairness','Sincerity','Freedom Thought','Freedom Action','Stimulation',
+      'Hedonism','Achievement','Dominance','Resources','Face',
+      'Personal Security','Societal Security','Tradition','Conformity Rules','Conformity Interpersonal',
+      'Humility','Caring','Dependability','Concern','Nature','Tolerance'
+    ];
+
+    function updateCharProgress(partial) {
+      if (!partial) return;
+      charProgWrap.style.display = '';
+      var conf = Math.round((partial.confidence || 0) * 100);
+      charPct.textContent = conf + ' % confidence';
+      charFill.style.width = conf + '%';
+
+      if (partial.name) { cpName.textContent = partial.name; cpName.className = 'val done'; }
+      else { cpName.textContent = '\u2013'; cpName.className = 'val'; }
+
+      if (partial.age != null) { cpAge.textContent = String(partial.age); cpAge.className = 'val done'; }
+      else { cpAge.textContent = '\u2013'; cpAge.className = 'val'; }
+
+      if (partial.gender) { cpGender.textContent = partial.gender; cpGender.className = 'val done'; }
+      else { cpGender.textContent = '\u2013'; cpGender.className = 'val'; }
+
+      var traits = partial.traits || [];
+      var count = 0;
+      for (var i = 0; i < traits.length; i++) { if (traits[i] === 1) count++; }
+      cpTraits.textContent = count + ' / 31';
+      cpTraits.className = count >= 20 ? 'val done' : count > 0 ? 'val partial' : 'val';
+
+      renderCharVector(traits);
+      renderCharTraitList(traits);
+    }
+
+    function renderCharTraitList(traits) {
+      charTraitList.innerHTML = '';
+      if (!traits) return;
+      for (var i = 0; i < traits.length; i++) {
+        if (traits[i] === 1) {
+          var badge = document.createElement('span');
+          badge.className = 'pc-badge active';
+          badge.textContent = TRAIT_LABELS[i];
+          charTraitList.appendChild(badge);
+        }
+      }
+      if (!charTraitList.innerHTML) {
+        charTraitList.innerHTML = '<span style="color:#aaa; font-size:11px;">None identified yet</span>';
+      }
+    }
+
+    function renderCharVector(traits) {
+      charVectorEl.innerHTML = '';
+      if (!traits || !traits.length) return;
+      for (var i = 0; i < 31; i++) {
+        var sp = document.createElement('span');
+        var v = (i < traits.length) ? traits[i] : 0;
+        sp.className = 'vector-slot ' + (v === 1 ? 'one' : 'zero');
+        sp.textContent = v;
+        sp.title = TRAIT_LABELS[i] || ('trait ' + i);
+        charVectorEl.appendChild(sp);
+      }
+    }
+
+    function resetCharProgress() {
+      charProgWrap.style.display = 'none';
+      charPct.textContent = '0 % confidence';
+      charFill.style.width = '0%';
+      cpName.textContent = '\u2013'; cpName.className = 'val';
+      cpAge.textContent = '\u2013'; cpAge.className = 'val';
+      cpGender.textContent = '\u2013'; cpGender.className = 'val';
+      cpTraits.textContent = '0 / 31'; cpTraits.className = 'val';
+      charVectorEl.innerHTML = '';
+      charTraitList.innerHTML = '';
+    }
+
+    /* ── Character review ── */
+
+    function showCharReview(proposed) {
+      setCharInput(false);
+      charReview.style.display = '';
+
+      var nameOverride = charNameInput.value.trim();
+      reviewName.value = nameOverride || proposed.name || '';
+      reviewAge.value = proposed.age || '';
+      reviewGender.value = proposed.gender || 'other';
+
+      var traits = proposed.traits || [];
+      reviewGrid.innerHTML = '';
+      for (var i = 0; i < 31; i++) {
+        var row = document.createElement('span');
+        var on = traits[i] === 1;
+        row.className = 'trait-row ' + (on ? 'on' : 'off');
+        row.setAttribute('data-idx', String(i));
+        row.innerHTML = '<span class="trait-check"></span><span class="trait-label">' + esc(TRAIT_LABELS[i]) + '</span>';
+        row.addEventListener('click', (function (idx) {
+          return function () {
+            traits[idx] = traits[idx] === 1 ? 0 : 1;
+            this.className = 'trait-row ' + (traits[idx] === 1 ? 'on' : 'off');
+            renderReviewVector(traits);
+          };
+        })(i));
+        reviewGrid.appendChild(row);
+      }
+      renderReviewVector(traits);
+    }
+
+    function renderReviewVector(traits) {
+      reviewVector.innerHTML = '';
+      for (var i = 0; i < 31; i++) {
+        var sp = document.createElement('span');
+        var v = traits[i] || 0;
+        sp.className = 'vector-slot ' + (v === 1 ? 'one' : 'zero');
+        sp.textContent = v;
+        sp.title = TRAIT_LABELS[i];
+        reviewVector.appendChild(sp);
+      }
+    }
+
+    reviewSave.addEventListener('click', async function () {
+      if (!pendingPersona) return;
+      reviewSave.disabled = true;
+
+      var finalTraits = [];
+      var rows = reviewGrid.querySelectorAll('.trait-row');
+      for (var i = 0; i < 31; i++) {
+        finalTraits.push(rows[i] && rows[i].classList.contains('on') ? 1 : 0);
+      }
+
+      var payload = {
+        id: pendingPersona.id,
+        name: reviewName.value.trim() || pendingPersona.name || 'Unnamed',
+        age: parseInt(reviewAge.value, 10) || pendingPersona.age || 25,
+        gender: reviewGender.value || pendingPersona.gender || 'other',
+        traits: finalTraits,
+      };
+
+      try {
+        var r = await fetch('/api/personas', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        var data = await r.json();
+        if (!r.ok) { charError.textContent = data.error || 'Save failed'; reviewSave.disabled = false; return; }
+
+        pendingPersona = null;
+        toggleCharModal(false);
+        createCharBtn.disabled = false;
+        charReview.style.display = 'none';
+        resetCharProgress();
+        loadPersonas();
+      } catch (e) {
+        charError.textContent = e.message || 'Save failed';
+        reviewSave.disabled = false;
+      }
+    });
+
+    reviewDiscard.addEventListener('click', function () {
+      pendingPersona = null;
+      toggleCharModal(false);
+      createCharBtn.disabled = false;
+      charReview.style.display = 'none';
+      resetCharProgress();
+    });
+
+    /* ═══════ Phase 2: Narrative analysis ═══════ */
+
+    function populateDropdowns() {
+      [char1Sel, char2Sel].forEach(function (sel) {
+        var val = sel.value;
+        sel.innerHTML = '<option value="">Select\u2026</option>';
+        personas.forEach(function (p) {
+          var o = document.createElement('option');
+          o.value = p.id; o.textContent = p.name + ' (' + p.age + ', ' + p.gender + ')';
+          sel.appendChild(o);
+        });
+        sel.value = val;
+      });
+      onCharSelectionChange();
+    }
+
+    char1Sel.addEventListener('change', onCharSelectionChange);
+    char2Sel.addEventListener('change', onCharSelectionChange);
+
+    function onCharSelectionChange() {
+      var c1 = char1Sel.value;
+      var c2 = char2Sel.value;
+      if (c1 && c2 && c1 !== c2) {
+        perspWrap.style.display = '';
+        buildPerspButtons(c1, c2);
+      } else {
+        perspWrap.style.display = 'none';
+        relWrap.style.display = 'none';
+        narrStartBtn.disabled = true;
+        narratorId = null;
+      }
+    }
+
+    function findPersona(id) { for (var i = 0; i < personas.length; i++) { if (personas[i].id === id) return personas[i]; } return null; }
+
+    function buildPerspButtons(c1, c2) {
+      perspBtns.innerHTML = '';
+      narratorId = null;
+      [c1, c2].forEach(function (cid) {
+        var p = findPersona(cid);
+        if (!p) return;
+        var btn = document.createElement('button');
+        btn.className = 'pbtn';
+        btn.textContent = p.name;
+        btn.addEventListener('click', function () {
+          narratorId = cid;
+          perspBtns.querySelectorAll('.pbtn').forEach(function (b) { b.classList.remove('active'); });
+          btn.classList.add('active');
+          var otherId = (cid === c1) ? c2 : c1;
+          var other = findPersona(otherId);
+          var narr = findPersona(cid);
+          relWrap.style.display = '';
+          relLabel.textContent = 'Who is ' + (other ? other.name : '?') + ' to ' + (narr ? narr.name : '?') + '?';
+          checkNarrReady();
+        });
+        perspBtns.appendChild(btn);
+      });
+    }
+
+    relSel.addEventListener('change', checkNarrReady);
+
+    function checkNarrReady() {
+      narrStartBtn.disabled = !(narratorId && relSel.value);
+    }
+
+    function resetNarrState() {
+      narrHistory = [];
+      narrDone = false;
+      narrBusy = false;
+      narrMessages.innerHTML = '';
+      narrError.textContent = '';
+      actionBanner.style.display = 'none';
+      actionBanner.innerHTML = '';
+      vectorCard.style.display = 'none';
+      vectorEl.innerHTML = '';
+      rawEl.textContent = '';
+      metaEl.textContent = '';
+      narrPct.textContent = '50 % understood';
+      narrFill.style.width = '50%';
+      npConv.textContent = '\u2013'; npConv.className = 'val';
+      npExtract.textContent = '\u2013'; npExtract.className = 'val';
+      narrAnalyze.disabled = true;
+    }
+
+    narrStartBtn.addEventListener('click', function () {
+      narrStartBtn.disabled = true;
+      char1Sel.disabled = true;
+      char2Sel.disabled = true;
+      relSel.disabled = true;
+      perspBtns.querySelectorAll('.pbtn').forEach(function(b){ b.style.pointerEvents = 'none'; });
+      narrProgWrap.style.display = '';
+      narrChatWrap.style.display = '';
+      resetNarrState();
+      sendNarrChat();
+    });
+
+    narrRestart.addEventListener('click', function () {
+      resetNarrState();
+      sendNarrChat();
+    });
+
+    /* ── Narrative chat (Stage 1: conversation only) ── */
+
+    function setNarrInput(on) {
+      narrInput.disabled = !on;
+      narrSendBtn.disabled = !on;
+      if (on) narrInput.focus();
+    }
+
+    function addNarrBubble(role, text) {
+      var d = document.createElement('div');
+      d.className = 'chat-bubble ' + (role === 'user' ? 'user' : 'ai');
+      d.textContent = text;
+      narrMessages.appendChild(d);
+      narrMessages.scrollTop = narrMessages.scrollHeight;
+    }
+
+    function getNarrOtherId() {
+      var c1 = char1Sel.value, c2 = char2Sel.value;
+      return (narratorId === c1) ? c2 : c1;
+    }
+
+    async function sendNarrChat() {
+      narrBusy = true;
+      setNarrInput(false);
+      narrError.textContent = '';
+      var tip = document.createElement('div');
+      tip.className = 'chat-bubble typing'; tip.id = 'narr-typing'; tip.textContent = 'Thinking\u2026';
+      narrMessages.appendChild(tip); narrMessages.scrollTop = narrMessages.scrollHeight;
+
+      try {
+        var r = await fetch('/api/narrative-chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            messages: narrHistory,
+            narratorId: narratorId,
+            otherCharId: getNarrOtherId(),
+            relationship: relSel.value,
+          }),
+        });
+        var data = await r.json();
+        var t = document.getElementById('narr-typing'); if (t) t.remove();
+        if (!r.ok) { narrError.textContent = data.error || 'Failed'; setNarrInput(true); narrBusy = false; return; }
+
+        narrHistory.push({ role: 'assistant', content: data.reply });
+        addNarrBubble('ai', data.reply);
+
+        var conf = data.confidence || 0;
+        updateNarrConversationProgress(conf, data.progress);
+
+        if (narrHistory.filter(function(m){ return m.role === 'user'; }).length >= 1) {
+          narrAnalyze.disabled = false;
+        }
+
+        setNarrInput(true);
+
+        if (conf >= 1 && !narrDone) {
+          narrBusy = false;
+          runExtraction();
+          return;
+        }
+      } catch (e) {
+        var t2 = document.getElementById('narr-typing'); if (t2) t2.remove();
+        narrError.textContent = e.message || 'Request failed';
+        setNarrInput(true);
+      }
+      narrBusy = false;
+    }
+
+    function handleNarrSend() {
+      if (narrBusy) return;
+      var text = narrInput.value.trim();
+      if (!text) return;
+      narrInput.value = '';
+      narrHistory.push({ role: 'user', content: text });
+      addNarrBubble('user', text);
+      sendNarrChat();
+    }
+
+    narrSendBtn.addEventListener('click', handleNarrSend);
+    narrInput.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleNarrSend(); }
+    });
+
+    /* ── Analyze button → Stage 2 parallel extraction ── */
+
+    narrAnalyze.addEventListener('click', function () { runExtraction(); });
+
+    async function runExtraction() {
+      narrAnalyze.disabled = true;
+      setNarrInput(false);
+      narrError.textContent = '';
+      actionBanner.style.display = '';
+      actionBanner.style.background = '#e3f2fd';
+      actionBanner.style.border = '1px solid #90caf9';
+      actionBanner.style.color = '#1565c0';
+      actionBanner.innerHTML = '<strong>Analyzing conversation&hellip;</strong> Running 12 parallel extraction calls.';
+
+      npExtract.textContent = '&hellip;'; npExtract.className = 'val partial';
+
+      try {
+        var r = await fetch('/api/narrative-extract', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            messages: narrHistory,
+            narratorId: narratorId,
+            otherCharId: getNarrOtherId(),
+            relationship: relSel.value,
+            narrativeName: document.getElementById('narr-name-input').value.trim(),
+          }),
+        });
+        var data = await r.json();
+        if (!r.ok) { narrError.textContent = data.error || 'Extraction failed'; narrAnalyze.disabled = false; setNarrInput(true); return; }
+
+        narrDone = true;
+        npExtract.textContent = '100%'; npExtract.className = 'val done';
+
+        narrPct.textContent = '100 % extracted';
+        narrFill.style.width = '100%';
+
+        renderNarrVector(data.featureVector, data.vectorLayout);
+        vectorCard.style.display = '';
+
+        // Show evolution option
+        var syncWrap = document.getElementById('sync-traits-wrap');
+        var syncCharName = document.getElementById('sync-char-name');
+        var narratorPersona = findPersona(navigatorId || narratorId);
+        if (narratorPersona) {
+          syncWrap.style.display = 'block';
+          syncCharName.textContent = narratorPersona.name;
+        }
+
+        actionBanner.style.background = '#e8f5e9';
+        actionBanner.style.border = '1px solid #a5d6a7';
+        actionBanner.style.color = '#2e7d32';
+        actionBanner.innerHTML = '<strong>Extraction complete.</strong> You can keep chatting to add detail and re-analyze, or use the results below.';
+      } catch (e) {
+        narrError.textContent = e.message || 'Extraction request failed';
+        npExtract.textContent = 'failed'; npExtract.className = 'val';
+      }
+      narrAnalyze.disabled = false;
+      narrAnalyze.textContent = 'Re-analyze';
+      setNarrInput(true);
+    }
+
+    /* ── Character Evolution logic ── */
+    var propSyncBtn = document.getElementById('propose-sync-btn');
+    var applySyncBtn = document.getElementById('apply-sync-btn');
+    var cancelSyncBtn = document.getElementById('cancel-sync-btn');
+    var syncComparison = document.getElementById('sync-comparison');
+    var syncCurrent = document.getElementById('sync-current-traits');
+    var syncProposed = document.getElementById('sync-proposed-traits');
+    var syncError = document.getElementById('sync-error');
+    var proposedTraitVector = null;
+
+    propSyncBtn.addEventListener('click', async function() {
+      var p = findPersona(narratorId);
+      if (!p) return;
+      propSyncBtn.disabled = true;
+      syncError.style.display = 'none';
+      
+      var transcript = narrHistory.map(m => m.role + ': ' + m.content).join('\n');
+      
+      try {
+        var r = await fetch('/api/personas/propose-updates', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ transcript: transcript, persona: p }),
+        });
+        var data = await r.json();
+        if (!r.ok) throw new Error(data.error || 'Failed to analyze behavior');
+        
+        proposedTraitVector = data.proposedTraits;
+        renderSyncComparison(p.traits, proposedTraitVector);
+        syncComparison.style.display = 'block';
+      } catch (e) {
+        syncError.textContent = e.message;
+        syncError.style.display = 'block';
+      } finally {
+        propSyncBtn.disabled = false;
+      }
+    });
+
+    function renderSyncComparison(current, proposed) {
+      function buildTraitList(traits) {
+        var names = traits.reduce((acc, v, i) => { if (v === 1) acc.push(TRAIT_LABELS[i]); return acc; }, []);
+        return names.map(n => '<span class="pc-badge">' + esc(n) + '</span>').join('') || '<span style="color:#aaa;">No traits</span>';
+      }
+      syncCurrent.innerHTML = buildTraitList(current);
+      syncProposed.innerHTML = buildTraitList(proposed);
+      
+      // Highlight differences? A bit complex for now, just show both.
+    }
+
+    applySyncBtn.addEventListener('click', async function() {
+      var p = findPersona(narratorId);
+      if (!p || !proposedTraitVector) return;
+      applySyncBtn.disabled = true;
+      
+      try {
+        var r = await fetch('/api/personas', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            id: p.id,
+            name: p.name,
+            age: p.age,
+            gender: p.gender,
+            traits: proposedTraitVector
+          }),
+        });
+        if (!r.ok) throw new Error('Failed to save update');
+        
+        syncComparison.style.display = 'none';
+        document.getElementById('sync-traits-wrap').style.display = 'none';
+        loadPersonas(); // Refresh grid
+        alert('Character personality successfully evolved!');
+      } catch (e) {
+        syncError.textContent = e.message;
+        syncError.style.display = 'block';
+      } finally {
+        applySyncBtn.disabled = false;
+      }
+    });
+
+    cancelSyncBtn.addEventListener('click', function() {
+      syncComparison.style.display = 'none';
+    });
+
+    /* ── Progress display ── */
+
+    function updateNarrConversationProgress(confidence, progress) {
+      var convPct = Math.round(confidence * 100);
+      var overall = progress ? progress.overall : (0.5 + confidence * 0.49);
+      var pctTotal = Math.round(Math.min(overall, 0.99) * 100);
+      narrPct.textContent = pctTotal + ' % understood';
+      narrFill.style.width = pctTotal + '%';
+      npConv.textContent = convPct + '%';
+      npConv.className = confidence >= 1 ? 'val done' : confidence > 0 ? 'val partial' : 'val';
+    }
+
+    function renderNarrVector(vec, layout) {
+      if (!layout || !vec) return;
+      vectorEl.innerHTML = '';
+      var segs = layout.segments || [];
+      var narrCats = layout.narrativeCategories || [];
+      for (var s = 0; s < segs.length; s++) {
+        var seg = segs[s];
+        if (seg.name === 'narrativeGrid' && narrCats.length) {
+          for (var n = 0; n < narrCats.length; n++) { appendRow(narrCats[n].name, vec, narrCats[n].indexStart, narrCats[n].length); }
+        } else { appendRow(seg.name, vec, seg.indexStart, seg.length); }
+      }
+      rawEl.textContent = JSON.stringify(vec);
+      metaEl.textContent = 'Total length: ' + vec.length + ' \u00B7 Two-character narrative extraction';
+    }
+
+    function appendRow(name, vec, start, len) {
+      var lbl = document.createElement('span');
+      lbl.className = 'segment-title'; lbl.textContent = name + ' ';
+      vectorEl.appendChild(lbl);
+      for (var i = start; i < start + len && i < vec.length; i++) {
+        var sp = document.createElement('span');
+        sp.className = 'vector-slot ' + (vec[i] === 1 ? 'one' : 'zero');
+        sp.textContent = vec[i];
+        vectorEl.appendChild(sp);
+      }
+      vectorEl.appendChild(document.createElement('br'));
+    }
+
+    /* ═══════ Init ═══════ */
+    window.__storyStart = function () { loadPersonas(); };
+    window.__storyStarted = false;
+  })();
+  </script>
+
+  <!-- Analysis mode script — handles narrative library and perspective chat -->
+  <script>
+  (function analysisMode() {
+    var libraryEl   = document.getElementById('narrative-library');
+    var listEl      = document.getElementById('narrative-list');
+    var detailEl    = document.getElementById('analysis-detail');
+    var backBtn     = document.getElementById('back-to-library');
+    var nameEl      = document.getElementById('detail-narrative-name');
+    var metaEl      = document.getElementById('detail-meta');
+    var messagesEl  = document.getElementById('analysis-chat-messages');
+    var inputEl     = document.getElementById('analysis-chat-input');
+    var sendBtn     = document.getElementById('analysis-chat-send');
+    var errorEl     = document.getElementById('analysis-chat-error');
+    var vectorEl    = document.getElementById('analysis-vector');
+
+    var currentNarrativeId = null;
+    var chatHistory = [];
+    var busy = false;
+
+    async function loadLibrary() {
+      listEl.innerHTML = '<div style="color: #888; padding: 1rem;">Loading narratives...</div>';
+      try {
+        var r = await fetch('/api/narratives');
+        var d = await r.json();
+        var narrs = d.narratives || [];
+        listEl.innerHTML = '';
+        if (narrs.length === 0) {
+          listEl.innerHTML = '<div style="color: #888; padding: 1rem;">No narratives yet. Go to Story mode to create one!</div>';
+          return;
+        }
+        narrs.forEach(function (n) {
+          var card = document.createElement('div');
+          card.className = 'persona-card';
+          card.style.cursor = 'pointer';
+          card.innerHTML = 
+            '<div class="pc-name">' + esc(n.name) + '</div>' +
+            '<div class="pc-meta">' + esc(new Date(n.createdAt.seconds * 1000).toLocaleDateString()) + '</div>' +
+            '<div style="font-size: 11px; margin-top: 5px; color: #666;">' + esc(n.relationship) + ' interaction</div>';
+          card.addEventListener('click', function() { showDetail(n.id); });
+          listEl.appendChild(card);
+        });
+      } catch (e) { listEl.innerHTML = '<div class="error">Failed to load narratives</div>'; }
+    }
+
+    async function showDetail(id) {
+      currentNarrativeId = id;
+      libraryEl.style.display = 'none';
+      detailEl.style.display = '';
+      messagesEl.innerHTML = '<div style="color: #888; padding: 1rem;">Loading details...</div>';
+      try {
+        var r = await fetch('/api/narratives/' + id);
+        var n = await r.json();
+        nameEl.textContent = n.name;
+        metaEl.textContent = 'Interaction between ' + n.narratorId + ' and ' + n.otherCharId + ' · ' + n.relationship;
+        
+        // Load chat history
+        messagesEl.innerHTML = '';
+        chatHistory = n.perspectiveChatHistory || [];
+        chatHistory.forEach(function(m) { addBubble(m.role, m.content); });
+        if (chatHistory.length === 0) {
+          addBubble('assistant', 'Welcome back! I have analyzed the interaction. What would you like to understand about ' + n.otherCharId + '\'s perspective?');
+        }
+
+        renderNarrVector(n.featureVector);
+      } catch (e) { errorEl.textContent = 'Failed to load narrative details'; }
+    }
+
+    function addBubble(role, text) {
+      var d = document.createElement('div');
+      d.className = 'chat-bubble ' + (role === 'user' ? 'user' : 'ai');
+      d.textContent = text;
+      messagesEl.appendChild(d);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    async function sendChat() {
+      if (busy) return;
+      var text = inputEl.value.trim();
+      if (!text) return;
+      inputEl.value = '';
+      addBubble('user', text);
+      
+      busy = true;
+      errorEl.textContent = '';
+      var tip = document.createElement('div');
+      tip.className = 'chat-bubble typing'; tip.id = 'ana-typing'; tip.textContent = 'Analyzing\u2026';
+      messagesEl.appendChild(tip); messagesEl.scrollTop = messagesEl.scrollHeight;
+
+      try {
+        var r = await fetch('/api/perspective-chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            narrativeId: currentNarrativeId,
+            messages: [{ role: 'user', content: text }]
+          }),
+        });
+        var data = await r.json();
+        var t = document.getElementById('ana-typing'); if (t) t.remove();
+        if (!r.ok) { errorEl.textContent = data.error || 'Chat failed'; busy = false; return; }
+
+        addBubble('assistant', data.reply);
+        chatHistory = data.history;
+      } catch (e) {
+        var t2 = document.getElementById('ana-typing'); if (t2) t2.remove();
+        errorEl.textContent = 'Request failed';
+      }
+      busy = false;
+    }
+
+    function renderNarrVector(vec) {
+      vectorEl.innerHTML = '';
+      if (!vec) return;
+      // Simple rendering for history
+      for (var i = 0; i < vec.length; i++) {
+        var sp = document.createElement('span');
+        sp.className = 'vector-slot ' + (vec[i] === 1 ? 'one' : 'zero');
+        sp.textContent = vec[i];
+        vectorEl.appendChild(sp);
+        if ((i + 1) % 10 === 0) vectorEl.appendChild(document.createElement('br'));
+      }
+    }
+
+    backBtn.addEventListener('click', function() {
+      detailEl.style.display = 'none';
+      libraryEl.style.display = '';
+      loadLibrary();
+    });
+
+    sendBtn.addEventListener('click', sendChat);
+    inputEl.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChat(); }
+    });
+
+    function esc(s) { var d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+    window.__analysisStart = loadLibrary;
+    window.__analysisStarted = false;
+  })();
+  </script>
+
+  <!-- bootstrap: 3-way mode tabs + LLM status check -->
+  <script>
+  (function bootstrap() {
+    var tabs = document.querySelectorAll('.nav-item');
+    var modes = {
+      chat:     document.getElementById('chat-mode'),
+      story:    document.getElementById('story-mode'),
+      analysis: document.getElementById('analysis-mode'),
+    };
+    var llmStatusEl      = document.getElementById('llm-status');
+    var llmStatusTextEl  = document.getElementById('llm-status-text');
+
+    function switchMode(target) {
+      tabs.forEach(function (t) { t.classList.toggle('active', t.dataset.mode === target); });
+      Object.keys(modes).forEach(function (key) { modes[key].style.display = key === target ? '' : 'none'; });
+
+      if (target === 'chat' && !window.__chatStarted) {
+        window.__chatStarted = true;
+        window.__chatStart();
+      }
+      if (target === 'story' && !window.__storyStarted) {
+        window.__storyStarted = true;
+        window.__storyStart();
+      }
+      if (target === 'analysis' && !window.__analysisStarted) {
+        window.__analysisStarted = true;
+        window.__analysisStart();
+      } else if (target === 'analysis') {
+        window.__analysisStart(); // reload library
+      }
+    }
+
+    tabs.forEach(function (tab) {
+      tab.addEventListener('click', function () { switchMode(tab.dataset.mode); });
+    });
+
+    function renderLlmStatus(data) {
+      if (data.status === 'connected') {
+        llmStatusEl.className = 'card llm-status connected';
+        llmStatusTextEl.textContent = 'OpenAI: connected';
+        llmRawResponseEl.style.display = 'none';
+      } else {
+        llmStatusEl.className = 'card llm-status blocked';
+        llmStatusTextEl.textContent = 'Connecting to OpenAI; only thing blocking is API key. Raw response from OpenAI:';
+        llmRawResponseEl.style.display = 'block';
+        llmRawResponseEl.textContent = data.rawOpenAIResponse || '(no response captured)';
+      }
+    }
+
+    async function loadLlmStatus() {
+      try {
+        var r = await fetch('/api/llm-status');
+        var data = await r.json();
+        renderLlmStatus(data.status === 'connected' ? { status: 'connected' } : { status: 'blocked', rawOpenAIResponse: data.rawOpenAIResponse });
+      } catch (e) {
+        renderLlmStatus({ status: 'blocked', rawOpenAIResponse: 'Failed to reach backend: ' + (e.message || e) });
+      }
+    }
+
+    loadLlmStatus();
+  })();
+  </script>
+      </div>
+    </main>
+  </div>
+
+  <!-- scripts... -->
+</body>
+</html>
